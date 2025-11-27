@@ -1,0 +1,831 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Content Calendar - Team Collaboration</title>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react/18.2.0/umd/react.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/react-dom/18.2.0/umd/react-dom.production.min.js"></script>
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/babel-standalone/7.23.5/babel.min.js"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>📅</text></svg>">
+</head>
+<body>
+  <div id="root"></div>
+  
+  <script type="text/babel">
+    const { useState, useEffect, useCallback, useRef } = React;
+
+    const ContentCalendar = () => {
+      // Setup state
+      const [setupMode, setSetupMode] = useState(true);
+      const [jsonUrl, setJsonUrl] = useState('');
+      const [setupError, setSetupError] = useState('');
+      const [isCreatingNew, setIsCreatingNew] = useState(false);
+
+      // App state  
+      const [expandedWeek, setExpandedWeek] = useState(1);
+      const [editingPost, setEditingPost] = useState(null);
+      const [contentData, setContentData] = useState(null);
+      const [loading, setLoading] = useState(false);
+      const [filterStatus, setFilterStatus] = useState('all');
+      const [filterOwner, setFilterOwner] = useState('all');
+      const [deleteConfirm, setDeleteConfirm] = useState(null);
+      const [syncStatus, setSyncStatus] = useState({ status: 'disconnected', lastSync: null });
+      const [changeAlert, setChangeAlert] = useState(null);
+      const [recentlyChanged, setRecentlyChanged] = useState(new Set());
+      const [userName, setUserName] = useState('');
+      const [showCopied, setShowCopied] = useState(false);
+      
+      const previousDataRef = useRef(null);
+      const syncIntervalRef = useRef(null);
+
+      const initialData = {
+        version: Date.now(),
+        lastModified: new Date().toISOString(),
+        lastModifiedBy: 'System',
+        weeks: [
+          {
+            week: 1,
+            theme: "Context & Brand Revolution",
+            posts: [
+              { id: 'w1-p1', type: "Hero", title: "Marketing Doesn't Need More AI Tools. It Needs Smarter Context.", format: "Long-form LinkedIn Post + Blog (700 words)", audience: "All (Agencies/Freelancers/Influencers)", channels: "LinkedIn, Blog, IG Reels, TikTok, X", derivatives: "X thread; IG/TikTok reel; Newsletter teaser; Infographic", hashtags: "#AIinMarketing #MarketingIntelligence #HybridMarketing", owner: "Sajili", status: "Completed", statusNote: "Launch post completed", rationale: "Launch piece - sets the stage for entire campaign", timeline: "", deadline: "", lastModified: null },
+              { id: 'w1-p2', type: "Hero", title: "AI Tools vs AI Systems: Why Marketers Use Only 33% of Their Martech", format: "Split-screen Carousel + Reel + Blog", audience: "Agencies / Marketing Leads / CMOs", channels: "LinkedIn, Blog, IG Reels", derivatives: "Comparative visual + data narrative", hashtags: "#AIMarketing #SystemEra #MarketingIntelligence", owner: "Sanya", status: "In Progress", statusNote: "Content in development", rationale: "Core positioning piece - tools vs. systems narrative", timeline: "", deadline: "", lastModified: null },
+              { id: 'w1-p3', type: "Support", title: "5 Agency Prompt Mistakes That Kill Client Results", format: "Carousel + PDF Cheat Sheet", audience: "Marketing Agencies", channels: "LinkedIn, Instagram, Blog", derivatives: "X thread; IG carousel; Blog resource hub", hashtags: "#PromptEngineering #MarketingOps #AgencyAI", owner: "Sajili", status: "Needs Revision", statusNote: "Revise according to Harjiv's feedback", rationale: "Tactical, high-value resource that positions expertise", timeline: "", deadline: "", lastModified: null },
+              { id: 'w1-p4', type: "Support", title: "How to Generate On-Brand Images Using Your Brand DNA", format: "Carousel + PDF Guide", audience: "Freelancers, Agencies & Collectives", channels: "LinkedIn Carousel + Instagram Carousel", derivatives: "PDF 'Brand DNA Setup Guide'; Infographic", hashtags: "#AIGeneration #BrandIdentity #ContextAwareAI", owner: "Sanya", status: "Needs Revision", statusNote: "Revise the blog according to the new topic", rationale: "Practical application of context-driven AI for visual content", timeline: "", deadline: "", lastModified: null },
+              { id: 'w1-p5', type: "Community", title: "Answer Engine Optimization: Mastering AEO for Agencies, Collectives, and Freelancers", format: "Educational Explainer + Diagram", audience: "Agencies & Freelancers", channels: "LinkedIn, Blog", derivatives: "Diagram carousel; X thread; Newsletter block", hashtags: "#AIWorkflows #AEO #PerformanceMarketing", owner: "Krish", status: "Waiting for assets", statusNote: "Blog ready and approved by HS. Waiting for assets from Jose", rationale: "Forward-thinking topic that addresses emerging search landscape", timeline: "", deadline: "", lastModified: null },
+              { id: 'w1-p6', type: "Community", title: "Prompt Patterns That Win: Hook, Build, Convert", format: "Carousel + PDF Cheat Sheet", audience: "Influencers, Freelancers & Agencies", channels: "LinkedIn Carousel + Instagram Carousel", derivatives: "PDF 'Prompt Pattern Cheat Sheet'; Infographic", hashtags: "#AIPrompting #CreatorEconomy #AgencyLife", owner: "Sanya", status: "Needs Revision", statusNote: "Revise the blog according to the new topic", rationale: "Framework-based education that can be immediately applied", timeline: "", deadline: "", lastModified: null },
+              { id: 'w1-p7', type: "Support", title: "Why Agencies Get Mediocre AI Results", format: "Blog + Split-panel Carousel", audience: "Agencies", channels: "Blog + LinkedIn", derivatives: "X chart thread; IG story poll; Newsletter excerpt", hashtags: "#AIinMarketing #AgencyAI", owner: "Krish", status: "Blog Complete", statusNote: "Blog Complete, SEO changes were done. Start working on SM Collaterals.", rationale: "Problem diagnosis that sets up solution positioning", timeline: "", deadline: "", lastModified: null }
+            ]
+          },
+          {
+            week: 2,
+            theme: "Workflow Transformation & Prompt Mastery",
+            posts: [
+              { id: 'w2-p1', type: "Hero", title: "The AI Workflow Audit: Fixing the 10-Minute Problem", format: "Interactive Blog + Audit Tool + Carousel", audience: "Agencies/Freelancers", channels: "LinkedIn, Blog", derivatives: "X thread (5 audit steps), IG story swipe, PDF template", hashtags: "#AIWorkflows #AgencyAI", owner: "Sanya", status: "Planned", statusNote: "", rationale: "Actionable framework with downloadable tool", timeline: "", deadline: "", lastModified: null },
+              { id: 'w2-p2', type: "Support", title: "How a 5-Person Agency Competes with 50-Person Teams Using AI", format: "Case Study + Comparison Table", audience: "Small Agencies/Collectives", channels: "Blog, LinkedIn", derivatives: "X contrasts thread, IG audiogram, Podcast snippet", hashtags: "#HybridTeams #AgencyLife", owner: "Krish", status: "Planned", statusNote: "", rationale: "Proof + aspiration - demonstrates ROI", timeline: "", deadline: "", lastModified: null },
+              { id: 'w2-p3', type: "Community", title: "#AIWorkflowWin: Show Your Transformation", format: "UGC Challenge", audience: "Influencers/Freelancers/Agencies", channels: "IG/TikTok/X", derivatives: "LinkedIn highlights, Newsletter UGC montage", hashtags: "#AIWorkflowWin #BuildInPublic", owner: "Sajili", status: "Planned", statusNote: "", rationale: "Generates authentic content + community engagement", timeline: "", deadline: "", lastModified: null },
+              { id: 'w2-p4', type: "Hero", title: "Stop Drowning in Spreadsheets: The Marketing Operations Leader's Escape Plan", format: "Blog (1000 words) + LinkedIn Article", audience: "Marketing Operations Leaders, Agency Leads, CMOs", channels: "Blog, LinkedIn (long-form article + carousel)", derivatives: "Carousel (6 slides); X thread (5-7 tweets); IG carousel or reel; Newsletter excerpt", hashtags: "#MarketingOps #WorkflowAutomation #MarTech #OperationalExcellence", owner: "Sanya", status: "Planned", statusNote: "", rationale: "Addresses the universal pain point of marketing operations drowning in manual spreadsheet work.", timeline: "", deadline: "", lastModified: null }
+            ]
+          },
+          {
+            week: 3,
+            theme: "Performance & Results",
+            posts: [
+              { id: 'w3-p1', type: "Hero", title: "From $50K to $200K: How AI Helped This Creative Agency Scale", format: "In-depth Case Study + Data Visualizations", audience: "Creative & Marketing Agencies", channels: "LinkedIn, Blog, Industry Publications", derivatives: "Infographic; X thread; Newsletter excerpt", hashtags: "#PerformanceMarketing #AgencyAI #CaseStudy", owner: "Sajili", status: "Planned", statusNote: "", rationale: "Concrete ROI proof - most persuasive content type", timeline: "", deadline: "", lastModified: null },
+              { id: 'w3-p2', type: "Support", title: "5 Metrics Freelancers Should Track to Measure AI Impact", format: "Tutorial Video + Blog + Cheat Sheet", audience: "Freelancers", channels: "YouTube, Blog, Forums", derivatives: "IG carousel; X tips thread; Infographic", hashtags: "#AIFreelance #CreatorMetrics #PromptQA", owner: "Krish", status: "Planned", statusNote: "", rationale: "Practical guidance for tracking and proving value", timeline: "", deadline: "", lastModified: null },
+              { id: 'w3-p3', type: "Community", title: "Reducing AI Hallucination in Client Deliverables", format: "Guide + QA Checklist + PDF", audience: "Agencies/Freelancers", channels: "LinkedIn, Pro Communities", derivatives: "Carousel, X thread (QA checklist)", hashtags: "#PromptQA #FactChecking #AIEthics", owner: "Sajili", status: "Planned", statusNote: "", rationale: "Addresses critical trust/quality concern", timeline: "", deadline: "", lastModified: null },
+              { id: 'w3-p4', type: "Support", title: "5 Red Flags to Fix in Your Marketing Technology Stack", format: "Blog (1200 words) + LinkedIn Carousel", audience: "Marketing Leaders, CMOs, Agency Directors, MarTech Managers", channels: "Blog, LinkedIn (carousel + article snippet)", derivatives: "Carousel (5 slides); X thread (6 tweets); IG carousel; Newsletter feature", hashtags: "#MarTech #MarketingTechnology #StackOptimization #PerformanceMarketing", owner: "Krish", status: "Planned", statusNote: "Frame as constructive 'health check' rather than problems - focus on optimization opportunities and quick wins.", rationale: "Diagnostic content that helps leaders identify optimization opportunities in their current stack.", timeline: "", deadline: "", lastModified: null }
+            ]
+          }
+        ]
+      };
+
+      // Load saved connection
+      useEffect(() => {
+        const savedUrl = localStorage.getItem('calendar-npoint-url');
+        const savedUserName = localStorage.getItem('calendar-user-name');
+        
+        if (savedUrl && savedUserName) {
+          setJsonUrl(savedUrl);
+          setUserName(savedUserName);
+          setSetupMode(false);
+        }
+      }, []);
+
+      // Detect changes
+      const detectChanges = useCallback((oldData, newData) => {
+        if (!oldData || !newData) return { hasChanges: false, changedPosts: [] };
+        
+        const changedPosts = [];
+        
+        if (oldData.version !== newData.version) {
+          newData.weeks.forEach((week, wIdx) => {
+            week.posts.forEach((post) => {
+              const oldWeek = oldData.weeks[wIdx];
+              if (oldWeek) {
+                const oldPost = oldWeek.posts.find(p => p.id === post.id);
+                if (!oldPost) {
+                  changedPosts.push({ id: post.id, type: 'added', title: post.title });
+                } else if (JSON.stringify(oldPost) !== JSON.stringify(post)) {
+                  changedPosts.push({ id: post.id, type: 'modified', title: post.title });
+                }
+              }
+            });
+            
+            const oldWeek = oldData.weeks[wIdx];
+            if (oldWeek) {
+              oldWeek.posts.forEach(oldPost => {
+                if (!week.posts.find(p => p.id === oldPost.id)) {
+                  changedPosts.push({ id: oldPost.id, type: 'deleted', title: oldPost.title });
+                }
+              });
+            }
+          });
+        }
+        
+        return { hasChanges: changedPosts.length > 0, changedPosts };
+      }, []);
+
+      // Load data from npoint
+      const loadData = useCallback(async (showStatus = true) => {
+        if (!jsonUrl) return;
+        
+        if (showStatus) setSyncStatus(prev => ({ ...prev, status: 'syncing' }));
+        
+        try {
+          const response = await fetch(jsonUrl, {
+            cache: 'no-store',
+            headers: { 'Cache-Control': 'no-cache' }
+          });
+          
+          if (!response.ok) throw new Error('Failed to fetch');
+          
+          const newData = await response.json();
+          
+          // Detect changes
+          if (previousDataRef.current && !editingPost) {
+            const { hasChanges, changedPosts } = detectChanges(previousDataRef.current, newData);
+            
+            if (hasChanges && newData.lastModifiedBy !== userName) {
+              setChangeAlert({
+                message: `${newData.lastModifiedBy || 'Someone'} made changes`,
+                posts: changedPosts,
+                timestamp: new Date()
+              });
+              
+              const changedIds = new Set(changedPosts.map(p => p.id));
+              setRecentlyChanged(changedIds);
+              setTimeout(() => setRecentlyChanged(new Set()), 5000);
+            }
+          }
+          
+          previousDataRef.current = newData;
+          setContentData(newData);
+          setSyncStatus({ status: 'connected', lastSync: new Date() });
+          
+        } catch (error) {
+          console.error('Load error:', error);
+          setSyncStatus(prev => ({ ...prev, status: 'error' }));
+        }
+      }, [jsonUrl, editingPost, detectChanges, userName]);
+
+      // Save data to npoint
+      const saveData = async (newData) => {
+        if (!jsonUrl) return;
+        
+        setSyncStatus(prev => ({ ...prev, status: 'saving' }));
+        
+        const dataToSave = {
+          ...newData,
+          version: Date.now(),
+          lastModified: new Date().toISOString(),
+          lastModifiedBy: userName
+        };
+        
+        try {
+          const response = await fetch(jsonUrl, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify(dataToSave)
+          });
+          
+          if (!response.ok) throw new Error('Failed to save');
+          
+          previousDataRef.current = dataToSave;
+          setContentData(dataToSave);
+          setSyncStatus({ status: 'connected', lastSync: new Date() });
+          
+        } catch (error) {
+          console.error('Save error:', error);
+          setSyncStatus(prev => ({ ...prev, status: 'error' }));
+          throw error;
+        }
+      };
+
+      // Create new npoint document
+      const createNewDoc = async () => {
+        if (!userName) {
+          setSetupError('Please enter your name');
+          return;
+        }
+        
+        setIsCreatingNew(true);
+        setSetupError('');
+        
+        try {
+          const response = await fetch('https://api.npoint.io/', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({
+              ...initialData,
+              lastModifiedBy: userName
+            })
+          });
+          
+          if (!response.ok) throw new Error('Failed to create - try again');
+          
+          const text = await response.text();
+          let newUrl;
+          if (text.startsWith('http')) {
+            newUrl = text;
+          } else {
+            newUrl = `https://api.npoint.io/${text.replace(/"/g, '')}`;
+          }
+          
+          setJsonUrl(newUrl);
+          localStorage.setItem('calendar-npoint-url', newUrl);
+          localStorage.setItem('calendar-user-name', userName);
+          
+          setContentData(initialData);
+          previousDataRef.current = initialData;
+          setSetupMode(false);
+          setSyncStatus({ status: 'connected', lastSync: new Date() });
+          
+        } catch (error) {
+          setSetupError(error.message);
+        } finally {
+          setIsCreatingNew(false);
+        }
+      };
+
+      // Connect to existing doc
+      const connectToDoc = async () => {
+        if (!jsonUrl || !userName) {
+          setSetupError('Please fill in all fields');
+          return;
+        }
+        
+        let normalizedUrl = jsonUrl.trim();
+        if (!normalizedUrl.startsWith('http')) {
+          normalizedUrl = `https://api.npoint.io/${normalizedUrl}`;
+        }
+        
+        setLoading(true);
+        setSetupError('');
+        
+        try {
+          const response = await fetch(normalizedUrl);
+          
+          if (!response.ok) throw new Error('Could not connect - check your URL');
+          
+          const data = await response.json();
+          
+          setJsonUrl(normalizedUrl);
+          localStorage.setItem('calendar-npoint-url', normalizedUrl);
+          localStorage.setItem('calendar-user-name', userName);
+          
+          setContentData(data);
+          previousDataRef.current = data;
+          setSetupMode(false);
+          setSyncStatus({ status: 'connected', lastSync: new Date() });
+          
+        } catch (error) {
+          setSetupError(error.message);
+        } finally {
+          setLoading(false);
+        }
+      };
+
+      // Disconnect
+      const disconnect = () => {
+        localStorage.removeItem('calendar-npoint-url');
+        localStorage.removeItem('calendar-user-name');
+        setJsonUrl('');
+        setUserName('');
+        setContentData(null);
+        previousDataRef.current = null;
+        setSetupMode(true);
+        setSyncStatus({ status: 'disconnected', lastSync: null });
+        
+        if (syncIntervalRef.current) clearInterval(syncIntervalRef.current);
+      };
+
+      // Auto-sync every 3 seconds
+      useEffect(() => {
+        if (setupMode || !jsonUrl) return;
+        
+        loadData(false);
+        
+        syncIntervalRef.current = setInterval(() => {
+          if (!editingPost && !deleteConfirm) {
+            loadData(false);
+          }
+        }, 3000);
+        
+        return () => {
+          if (syncIntervalRef.current) clearInterval(syncIntervalRef.current);
+        };
+      }, [setupMode, jsonUrl, editingPost, deleteConfirm, loadData]);
+
+      // Clear change alert
+      useEffect(() => {
+        if (changeAlert) {
+          const timer = setTimeout(() => setChangeAlert(null), 5000);
+          return () => clearTimeout(timer);
+        }
+      }, [changeAlert]);
+
+      const handleEditPost = (weekIndex, postIndex) => {
+        const post = contentData.weeks[weekIndex].posts[postIndex];
+        setEditingPost({ ...post, weekIndex, postIndex });
+      };
+
+      const handleSavePost = async () => {
+        const newData = JSON.parse(JSON.stringify(contentData));
+        const now = new Date().toISOString();
+        
+        if (editingPost.isNew) {
+          const postToAdd = { ...editingPost, lastModified: now };
+          delete postToAdd.weekIndex;
+          delete postToAdd.postIndex;
+          delete postToAdd.isNew;
+          newData.weeks[editingPost.weekIndex].posts.push(postToAdd);
+        } else {
+          newData.weeks[editingPost.weekIndex].posts[editingPost.postIndex] = {
+            id: editingPost.id,
+            type: editingPost.type,
+            title: editingPost.title,
+            format: editingPost.format,
+            audience: editingPost.audience,
+            channels: editingPost.channels,
+            derivatives: editingPost.derivatives,
+            hashtags: editingPost.hashtags,
+            owner: editingPost.owner,
+            status: editingPost.status,
+            statusNote: editingPost.statusNote,
+            rationale: editingPost.rationale,
+            timeline: editingPost.timeline || "",
+            deadline: editingPost.deadline || "",
+            lastModified: now
+          };
+        }
+        
+        await saveData(newData);
+        setEditingPost(null);
+      };
+
+      const handleDeletePost = async () => {
+        if (!deleteConfirm) return;
+        const newData = JSON.parse(JSON.stringify(contentData));
+        newData.weeks[deleteConfirm.weekIndex].posts.splice(deleteConfirm.postIndex, 1);
+        await saveData(newData);
+        setDeleteConfirm(null);
+      };
+
+      const copyToClipboard = (text) => {
+        navigator.clipboard.writeText(text);
+        setShowCopied(true);
+        setTimeout(() => setShowCopied(false), 2000);
+      };
+
+      const getStatusStyle = (status) => {
+        const styles = {
+          'Completed': { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-300', icon: '✓' },
+          'Blog Complete': { bg: 'bg-emerald-50', text: 'text-emerald-700', border: 'border-emerald-300', icon: '✓' },
+          'In Progress': { bg: 'bg-amber-50', text: 'text-amber-700', border: 'border-amber-300', icon: '●' },
+          'Waiting for assets': { bg: 'bg-sky-50', text: 'text-sky-700', border: 'border-sky-300', icon: '◷' },
+          'Needs Revision': { bg: 'bg-orange-50', text: 'text-orange-700', border: 'border-orange-300', icon: '!' },
+          'Planned': { bg: 'bg-slate-50', text: 'text-slate-600', border: 'border-slate-300', icon: '○' }
+        };
+        return styles[status] || styles['Planned'];
+      };
+
+      const getTypeStyle = (type) => {
+        const styles = {
+          'Hero': { accent: 'border-l-indigo-500', badge: 'bg-indigo-100 text-indigo-700' },
+          'Support': { accent: 'border-l-teal-500', badge: 'bg-teal-100 text-teal-700' },
+          'Community': { accent: 'border-l-violet-500', badge: 'bg-violet-100 text-violet-700' }
+        };
+        return styles[type] || styles['Support'];
+      };
+
+      const filterPosts = (posts) => {
+        return posts.filter(post => {
+          const statusMatch = filterStatus === 'all' || post.status === filterStatus;
+          const ownerMatch = filterOwner === 'all' || post.owner === filterOwner;
+          return statusMatch && ownerMatch;
+        });
+      };
+
+      const formatTime = (date) => {
+        if (!date) return 'Never';
+        return new Date(date).toLocaleTimeString([], { hour: '2-digit', minute: '2-digit', second: '2-digit' });
+      };
+
+      // Setup Screen
+      if (setupMode) {
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-indigo-50 via-white to-purple-50 flex items-center justify-center p-4">
+            <div className="bg-white rounded-2xl shadow-xl max-w-lg w-full p-8">
+              <div className="text-center mb-8">
+                <div className="w-20 h-20 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-2xl flex items-center justify-center mx-auto mb-4 shadow-lg">
+                  <span className="text-4xl">📅</span>
+                </div>
+                <h1 className="text-3xl font-bold text-slate-800">Content Calendar</h1>
+                <p className="text-slate-500 mt-2">Real-time team collaboration</p>
+              </div>
+
+              <div className="space-y-4">
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Your Name</label>
+                  <input
+                    type="text"
+                    value={userName}
+                    onChange={(e) => setUserName(e.target.value)}
+                    className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                    placeholder="Enter your name (shown to team)"
+                  />
+                </div>
+
+                <div className="pt-4">
+                  <button
+                    onClick={createNewDoc}
+                    disabled={isCreatingNew || !userName}
+                    className="w-full py-3.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl font-semibold hover:from-indigo-700 hover:to-purple-700 transition-all disabled:opacity-50 disabled:cursor-not-allowed mb-3 shadow-md"
+                  >
+                    {isCreatingNew ? '✨ Creating...' : '✨ Create New Calendar'}
+                  </button>
+                  <p className="text-center text-sm text-slate-400 mb-4">— or join existing —</p>
+                </div>
+
+                <div>
+                  <label className="block text-sm font-semibold text-slate-700 mb-1.5">Calendar URL (from team)</label>
+                  <input
+                    type="text"
+                    value={jsonUrl}
+                    onChange={(e) => setJsonUrl(e.target.value)}
+                    className="w-full px-4 py-3 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500 transition-all"
+                    placeholder="https://api.npoint.io/abc123..."
+                  />
+                </div>
+
+                <button
+                  onClick={connectToDoc}
+                  disabled={loading || !jsonUrl || !userName}
+                  className="w-full py-3.5 bg-slate-800 text-white rounded-xl font-semibold hover:bg-slate-900 transition-all disabled:opacity-50 disabled:cursor-not-allowed"
+                >
+                  {loading ? 'Connecting...' : '🔗 Join Existing Calendar'}
+                </button>
+
+                {setupError && (
+                  <div className="p-4 bg-red-50 border border-red-200 rounded-xl text-red-700 text-sm flex items-center gap-2">
+                    <span>⚠️</span> {setupError}
+                  </div>
+                )}
+              </div>
+
+              <div className="mt-6 p-4 bg-emerald-50 border border-emerald-200 rounded-xl text-sm text-emerald-800">
+                <p className="font-semibold mb-2">✅ No API key needed!</p>
+                <p>Create a calendar and share the URL with your team. Everyone with the link can view and edit in real-time!</p>
+              </div>
+            </div>
+          </div>
+        );
+      }
+
+      // Loading state
+      if (!contentData) {
+        return (
+          <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 flex items-center justify-center">
+            <div className="text-center">
+              <div className="w-16 h-16 border-4 border-indigo-200 border-t-indigo-600 rounded-full animate-spin mx-auto mb-4"></div>
+              <p className="text-slate-600 font-medium">Connecting to calendar...</p>
+            </div>
+          </div>
+        );
+      }
+
+      const allOwners = [...new Set(contentData.weeks.flatMap(w => w.posts.map(p => p.owner)))].sort();
+      const allStatuses = ['Planned', 'In Progress', 'Needs Revision', 'Waiting for assets', 'Blog Complete', 'Completed'];
+
+      return (
+        <div className="min-h-screen bg-gradient-to-br from-slate-50 to-slate-100 p-4">
+          <div className="max-w-6xl mx-auto">
+            
+            {/* Change Alert */}
+            {changeAlert && (
+              <div className="mb-4 bg-blue-50 border border-blue-200 rounded-xl p-4 shadow-sm animate-pulse">
+                <div className="flex items-center gap-3">
+                  <div className="w-10 h-10 bg-blue-100 rounded-full flex items-center justify-center text-xl">🔄</div>
+                  <div className="flex-1">
+                    <p className="font-semibold text-blue-900">{changeAlert.message}</p>
+                    <p className="text-sm text-blue-700">{changeAlert.posts.length} item(s) updated</p>
+                  </div>
+                  <button onClick={() => setChangeAlert(null)} className="text-blue-400 hover:text-blue-600 text-xl font-bold">×</button>
+                </div>
+              </div>
+            )}
+
+            {/* Header */}
+            <div className="bg-white rounded-2xl shadow-sm border border-slate-200 p-5 mb-5">
+              <div className="flex items-center justify-between mb-4 flex-wrap gap-4">
+                <div>
+                  <h1 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+                    <span className="text-3xl">📅</span> Content Calendar
+                  </h1>
+                  <p className="text-slate-500 text-sm mt-1">
+                    Editing as <span className="font-semibold text-indigo-600">{userName}</span>
+                  </p>
+                </div>
+                
+                {/* Status */}
+                <div className="flex items-center gap-3">
+                  <div className={`flex items-center gap-2 px-4 py-2 rounded-xl ${
+                    syncStatus.status === 'connected' ? 'bg-emerald-50' : 
+                    syncStatus.status === 'error' ? 'bg-red-50' : 'bg-blue-50'
+                  }`}>
+                    <span className={`w-2.5 h-2.5 rounded-full ${
+                      syncStatus.status === 'connected' ? 'bg-emerald-500' : 
+                      syncStatus.status === 'error' ? 'bg-red-500' : 'bg-blue-500 animate-pulse'
+                    }`}></span>
+                    <div className="text-sm">
+                      <p className="font-medium">{syncStatus.status === 'connected' ? '● Live' : syncStatus.status === 'syncing' ? '↻ Syncing' : '✕ Error'}</p>
+                      <p className="text-slate-500 text-xs">{formatTime(syncStatus.lastSync)}</p>
+                    </div>
+                  </div>
+                  
+                  <button onClick={() => loadData(true)} className="p-2.5 hover:bg-slate-100 rounded-lg transition-colors text-lg" title="Refresh">↻</button>
+                  <button onClick={disconnect} className="p-2.5 hover:bg-red-50 text-red-500 rounded-lg transition-colors text-lg" title="Disconnect">⏻</button>
+                </div>
+              </div>
+
+              {/* Share URL */}
+              <div className="mb-4 p-4 bg-gradient-to-r from-indigo-50 to-purple-50 rounded-xl border border-indigo-100">
+                <p className="text-xs text-indigo-600 font-semibold mb-2">📤 Share this URL with your team:</p>
+                <div className="flex gap-2">
+                  <input type="text" value={jsonUrl} readOnly className="flex-1 px-3 py-2 bg-white border border-indigo-200 rounded-lg text-sm text-slate-600 font-mono" />
+                  <button 
+                    onClick={() => copyToClipboard(jsonUrl)} 
+                    className="px-4 py-2 bg-indigo-600 text-white rounded-lg text-sm font-medium hover:bg-indigo-700 transition-colors min-w-[80px]"
+                  >
+                    {showCopied ? '✓ Copied!' : 'Copy'}
+                  </button>
+                </div>
+              </div>
+
+              {/* Last Modified */}
+              {contentData.lastModified && (
+                <div className="text-xs text-slate-500 mb-4 flex items-center gap-2">
+                  <span className="w-1.5 h-1.5 bg-slate-400 rounded-full"></span>
+                  Last modified by <strong>{contentData.lastModifiedBy || 'Unknown'}</strong> at {new Date(contentData.lastModified).toLocaleString()}
+                </div>
+              )}
+
+              {/* Filters */}
+              <div className="flex flex-wrap items-center gap-4">
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium text-slate-600">Status:</label>
+                  <select value={filterStatus} onChange={(e) => setFilterStatus(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500">
+                    <option value="all">All</option>
+                    {allStatuses.map(s => <option key={s} value={s}>{s}</option>)}
+                  </select>
+                </div>
+                
+                <div className="flex items-center gap-2">
+                  <label className="text-sm font-medium text-slate-600">Owner:</label>
+                  <select value={filterOwner} onChange={(e) => setFilterOwner(e.target.value)} className="px-3 py-2 bg-slate-50 border border-slate-200 rounded-lg text-sm focus:ring-2 focus:ring-indigo-500">
+                    <option value="all">All</option>
+                    {allOwners.map(o => <option key={o} value={o}>{o}</option>)}
+                  </select>
+                </div>
+
+                <div className="flex gap-3 ml-auto text-xs">
+                  <span className="flex items-center gap-1.5 px-2 py-1 bg-indigo-50 rounded-lg"><span className="w-2.5 h-2.5 rounded-sm bg-indigo-500"></span><span className="text-indigo-700">Hero</span></span>
+                  <span className="flex items-center gap-1.5 px-2 py-1 bg-teal-50 rounded-lg"><span className="w-2.5 h-2.5 rounded-sm bg-teal-500"></span><span className="text-teal-700">Support</span></span>
+                  <span className="flex items-center gap-1.5 px-2 py-1 bg-violet-50 rounded-lg"><span className="w-2.5 h-2.5 rounded-sm bg-violet-500"></span><span className="text-violet-700">Community</span></span>
+                </div>
+              </div>
+            </div>
+
+            {/* Weeks */}
+            <div className="space-y-4">
+              {contentData.weeks.map((week, weekIndex) => {
+                const filteredPosts = filterPosts(week.posts);
+                const isExpanded = expandedWeek === week.week;
+                const completedCount = week.posts.filter(p => p.status === 'Completed' || p.status === 'Blog Complete').length;
+
+                return (
+                  <div key={week.week} className="bg-white rounded-2xl shadow-sm border border-slate-200 overflow-hidden">
+                    <button onClick={() => setExpandedWeek(isExpanded ? null : week.week)} className="w-full p-5 flex items-center justify-between hover:bg-slate-50 transition-colors">
+                      <div className="flex items-center gap-4">
+                        <span className={`text-slate-400 transition-transform duration-200 ${isExpanded ? 'rotate-90' : ''}`}>▶</span>
+                        <div className="w-12 h-12 bg-gradient-to-br from-indigo-500 to-purple-600 rounded-xl flex items-center justify-center text-white font-bold text-lg shadow-md">W{week.week}</div>
+                        <div className="text-left">
+                          <h2 className="text-lg font-bold text-slate-800">{week.theme}</h2>
+                          <p className="text-sm text-slate-500">{completedCount}/{week.posts.length} completed</p>
+                        </div>
+                      </div>
+                      <div className="flex items-center gap-3">
+                        <div className="w-24 h-2.5 bg-slate-100 rounded-full overflow-hidden">
+                          <div className="h-full bg-gradient-to-r from-emerald-400 to-emerald-500 transition-all duration-500" style={{ width: `${(completedCount / week.posts.length) * 100}%` }}></div>
+                        </div>
+                        <span className="text-sm text-slate-500 bg-slate-100 px-3 py-1.5 rounded-full font-medium">{filteredPosts.length}</span>
+                      </div>
+                    </button>
+
+                    {isExpanded && (
+                      <div className="p-5 bg-slate-50 border-t border-slate-100">
+                        <button
+                          onClick={() => setEditingPost({
+                            id: `w${week.week}-p${Date.now()}`, weekIndex, postIndex: week.posts.length,
+                            type: "Support", title: "", format: "", audience: "", channels: "",
+                            derivatives: "", hashtags: "", owner: allOwners[0] || "Sajili",
+                            status: "Planned", statusNote: "", rationale: "", timeline: "", deadline: "", isNew: true
+                          })}
+                          className="mb-5 px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 font-medium shadow-md transition-all"
+                        >+ Add Post</button>
+
+                        <div className="space-y-4">
+                          {filteredPosts.map((post) => {
+                            const actualPostIndex = week.posts.findIndex(p => p.id === post.id);
+                            const typeStyle = getTypeStyle(post.type);
+                            const statusStyle = getStatusStyle(post.status);
+                            const isRecentlyChanged = recentlyChanged.has(post.id);
+
+                            return (
+                              <div key={post.id} className={`bg-white rounded-xl border-l-4 ${typeStyle.accent} shadow-sm transition-all duration-300 ${isRecentlyChanged ? 'ring-2 ring-blue-400 ring-offset-2 animate-pulse' : 'hover:shadow-md'}`}>
+                                <div className="p-4">
+                                  <div className="flex items-start justify-between gap-4">
+                                    <div className="flex-1 min-w-0">
+                                      <div className="flex flex-wrap items-center gap-2 mb-3">
+                                        <span className={`px-2.5 py-1 rounded-md text-xs font-semibold ${typeStyle.badge}`}>{post.type}</span>
+                                        <span className={`px-2.5 py-1 rounded-md text-xs font-semibold border ${statusStyle.bg} ${statusStyle.text} ${statusStyle.border}`}>{statusStyle.icon} {post.status}</span>
+                                        <span className="px-2.5 py-1 bg-slate-100 text-slate-700 rounded-md text-xs font-medium">👤 {post.owner}</span>
+                                        {post.deadline && <span className="px-2.5 py-1 bg-rose-50 text-rose-700 rounded-md text-xs font-medium">📅 {post.deadline}</span>}
+                                        {isRecentlyChanged && <span className="px-2.5 py-1 bg-blue-100 text-blue-700 rounded-md text-xs font-semibold">● Just Updated</span>}
+                                      </div>
+
+                                      <h3 className="font-bold text-slate-800 text-lg mb-2">{post.title}</h3>
+
+                                      {post.statusNote && (
+                                        <div className="flex items-start gap-2 p-3 bg-amber-50 border border-amber-200 rounded-lg mb-3">
+                                          <span>📝</span>
+                                          <p className="text-sm text-amber-800">{post.statusNote}</p>
+                                        </div>
+                                      )}
+
+                                      <p className="text-sm text-slate-500 italic mb-3">{post.rationale}</p>
+
+                                      <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
+                                        <div><span className="text-slate-400 font-medium">Format:</span> <span className="text-slate-600">{post.format}</span></div>
+                                        <div><span className="text-slate-400 font-medium">Audience:</span> <span className="text-slate-600">{post.audience}</span></div>
+                                        <div><span className="text-slate-400 font-medium">Channels:</span> <span className="text-slate-600">{post.channels}</span></div>
+                                        {post.timeline && <div><span className="text-slate-400 font-medium">Timeline:</span> <span className="text-slate-600">{post.timeline}</span></div>}
+                                      </div>
+
+                                      <div className="mt-3 pt-3 border-t border-slate-100">
+                                        <p className="text-xs text-indigo-500 font-medium">{post.hashtags}</p>
+                                      </div>
+                                    </div>
+
+                                    <div className="flex flex-col gap-2">
+                                      <button onClick={() => handleEditPost(weekIndex, actualPostIndex)} className="p-2.5 text-indigo-600 hover:bg-indigo-50 rounded-lg transition-colors" title="Edit">✏️</button>
+                                      <button onClick={() => setDeleteConfirm({ weekIndex, postIndex: actualPostIndex, title: post.title })} className="p-2.5 text-red-500 hover:bg-red-50 rounded-lg transition-colors" title="Delete">🗑️</button>
+                                    </div>
+                                  </div>
+                                </div>
+                              </div>
+                            );
+                          })}
+                          
+                          {filteredPosts.length === 0 && (
+                            <div className="text-center py-8 text-slate-400">
+                              <p>No posts match your filters</p>
+                            </div>
+                          )}
+                        </div>
+                      </div>
+                    )}
+                  </div>
+                );
+              })}
+            </div>
+
+            {/* Edit Modal */}
+            {editingPost && (
+              <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-start justify-center p-4 z-50 overflow-y-auto">
+                <div className="bg-white rounded-2xl max-w-2xl w-full my-8 shadow-2xl">
+                  <div className="flex items-center justify-between p-5 border-b">
+                    <h2 className="text-xl font-bold text-slate-800">{editingPost.isNew ? '✨ Add Post' : '✏️ Edit Post'}</h2>
+                    <button onClick={() => setEditingPost(null)} className="w-8 h-8 flex items-center justify-center text-slate-400 hover:text-slate-600 hover:bg-slate-100 rounded-lg text-2xl transition-colors">×</button>
+                  </div>
+
+                  <div className="p-5 space-y-4 max-h-[65vh] overflow-y-auto">
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Title *</label>
+                      <input type="text" value={editingPost.title} onChange={(e) => setEditingPost({ ...editingPost, title: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 focus:border-indigo-500" placeholder="Enter post title..." />
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">Type</label>
+                        <select value={editingPost.type} onChange={(e) => setEditingPost({ ...editingPost, type: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 bg-white">
+                          <option>Hero</option><option>Support</option><option>Community</option>
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">Owner</label>
+                        <select value={editingPost.owner} onChange={(e) => setEditingPost({ ...editingPost, owner: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 bg-white">
+                          {allOwners.map(o => <option key={o}>{o}</option>)}
+                        </select>
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-2 gap-4">
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">Status</label>
+                        <select value={editingPost.status} onChange={(e) => setEditingPost({ ...editingPost, status: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 bg-white">
+                          {allStatuses.map(s => <option key={s}>{s}</option>)}
+                        </select>
+                      </div>
+                      <div>
+                        <label className="block text-sm font-semibold text-slate-700 mb-1.5">Deadline</label>
+                        <input type="date" value={editingPost.deadline || ''} onChange={(e) => setEditingPost({ ...editingPost, deadline: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" />
+                      </div>
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Timeline</label>
+                      <input type="text" value={editingPost.timeline || ''} onChange={(e) => setEditingPost({ ...editingPost, timeline: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="e.g., Week of Dec 1-7" />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Status Note</label>
+                      <input type="text" value={editingPost.statusNote} onChange={(e) => setEditingPost({ ...editingPost, statusNote: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="Notes about current status..." />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Format</label>
+                      <input type="text" value={editingPost.format} onChange={(e) => setEditingPost({ ...editingPost, format: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="e.g., Blog + Carousel" />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Audience</label>
+                      <input type="text" value={editingPost.audience} onChange={(e) => setEditingPost({ ...editingPost, audience: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="e.g., Marketing Agencies, Freelancers" />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Channels</label>
+                      <input type="text" value={editingPost.channels} onChange={(e) => setEditingPost({ ...editingPost, channels: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="e.g., LinkedIn, Blog, Instagram" />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Derivatives</label>
+                      <textarea value={editingPost.derivatives} onChange={(e) => setEditingPost({ ...editingPost, derivatives: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 resize-none" rows={2} placeholder="e.g., X thread; IG carousel; Newsletter excerpt" />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Hashtags</label>
+                      <input type="text" value={editingPost.hashtags} onChange={(e) => setEditingPost({ ...editingPost, hashtags: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500" placeholder="#AIMarketing #ContentStrategy" />
+                    </div>
+
+                    <div>
+                      <label className="block text-sm font-semibold text-slate-700 mb-1.5">Rationale</label>
+                      <textarea value={editingPost.rationale} onChange={(e) => setEditingPost({ ...editingPost, rationale: e.target.value })} className="w-full px-4 py-2.5 border border-slate-200 rounded-xl focus:ring-2 focus:ring-indigo-500 resize-none" rows={2} placeholder="Why is this post important?" />
+                    </div>
+                  </div>
+
+                  <div className="flex justify-end gap-3 p-5 border-t bg-slate-50 rounded-b-2xl">
+                    <button onClick={() => setEditingPost(null)} className="px-5 py-2.5 text-slate-600 hover:bg-slate-200 rounded-xl font-medium transition-colors">Cancel</button>
+                    <button onClick={handleSavePost} disabled={!editingPost.title.trim()} className="px-5 py-2.5 bg-gradient-to-r from-indigo-600 to-purple-600 text-white rounded-xl hover:from-indigo-700 hover:to-purple-700 font-medium disabled:opacity-50 disabled:cursor-not-allowed transition-all">
+                      {editingPost.isNew ? '✨ Add Post' : '💾 Save Changes'}
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Delete Confirmation */}
+            {deleteConfirm && (
+              <div className="fixed inset-0 bg-black/50 backdrop-blur-sm flex items-center justify-center p-4 z-50">
+                <div className="bg-white rounded-2xl max-w-md w-full p-6 shadow-2xl">
+                  <div className="text-center mb-5">
+                    <div className="w-16 h-16 bg-red-100 rounded-full flex items-center justify-center mx-auto mb-4 text-3xl">🗑️</div>
+                    <h3 className="text-xl font-bold text-slate-800 mb-2">Delete Post?</h3>
+                    <p className="text-slate-600">"{deleteConfirm.title}"</p>
+                    <p className="text-sm text-slate-400 mt-2">This action cannot be undone.</p>
+                  </div>
+                  <div className="flex gap-3">
+                    <button onClick={() => setDeleteConfirm(null)} className="flex-1 px-4 py-3 text-slate-600 hover:bg-slate-100 rounded-xl font-medium transition-colors">Cancel</button>
+                    <button onClick={handleDeletePost} className="flex-1 px-4 py-3 bg-red-500 text-white rounded-xl font-medium hover:bg-red-600 transition-colors">Delete</button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Footer */}
+            <div className="mt-8 text-center text-xs text-slate-400 pb-4">
+              Content Calendar • Real-time collaboration powered by npoint.io
+            </div>
+          </div>
+        </div>
+      );
+    };
+
+    // Render
+    const root = ReactDOM.createRoot(document.getElementById('root'));
+    root.render(<ContentCalendar />);
+  </script>
+</body>
+</html>
